@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>廣告 AB 圖上傳</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 40px 20px 80px;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    header h1 {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+    header p {
+      color: #666;
+      margin-top: 6px;
+      font-size: 14px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.07);
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #888;
+      margin-bottom: 14px;
+    }
+
+    /* ── Uploader radio ── */
+    .radio-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .radio-item input[type="radio"] { display: none; }
+    .radio-item label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border: 2px solid #e4e4e7;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 500;
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .radio-item label:hover { border-color: #a5b4fc; }
+    .radio-item input[type="radio"]:checked + label {
+      border-color: #4f46e5;
+      background: #eef2ff;
+      color: #4338ca;
+    }
+
+    /* ── Text input ── */
+    .text-input {
+      width: 100%;
+      padding: 11px 14px;
+      border: 2px solid #e4e4e7;
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      transition: border-color 0.15s;
+      color: #1a1a2e;
+    }
+    .text-input:focus {
+      outline: none;
+      border-color: #4f46e5;
+    }
+    .text-input::placeholder { color: #bbb; }
+
+    textarea.text-input {
+      resize: vertical;
+      min-height: 110px;
+      line-height: 1.6;
+    }
+
+    /* ── Tags ── */
+    .tags-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .tag-item input[type="checkbox"] { display: none; }
+    .tag-item label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 16px;
+      border: 2px solid #e4e4e7;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .tag-item label::before {
+      content: '';
+      width: 15px;
+      height: 15px;
+      border: 2px solid #ccc;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .tag-item label:hover { border-color: #a5b4fc; }
+    .tag-item input[type="checkbox"]:checked + label {
+      border-color: #4f46e5;
+      background: #eef2ff;
+      color: #4338ca;
+    }
+    .tag-item input[type="checkbox"]:checked + label::before {
+      content: '✓';
+      background: #4f46e5;
+      border-color: #4f46e5;
+      color: white;
+      font-weight: 700;
+    }
+
+    /* ── Image upload ── */
+    .image-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 500px) {
+      .image-pair { grid-template-columns: 1fr; }
+    }
+
+    .upload-zone {
+      border: 2px dashed #d4d4d8;
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      position: relative;
+    }
+    .upload-zone:hover { border-color: #818cf8; background: #f8f8ff; }
+    .upload-zone input[type="file"] { display: none; }
+
+    .upload-zone-inner {
+      padding: 18px 12px 16px;
+      text-align: center;
+    }
+    .zone-label {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      margin-bottom: 10px;
+    }
+    .upload-zone.before .zone-label { background: #fff7ed; color: #c2410c; }
+    .upload-zone.after  .zone-label { background: #f0fdf4; color: #15803d; }
+
+    .upload-icon { font-size: 30px; }
+    .upload-hint { font-size: 13px; color: #aaa; margin-top: 6px; }
+    .upload-hint strong { display: block; font-size: 14px; color: #777; margin-bottom: 2px; }
+
+    .preview-img {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+      display: none;
+    }
+    .preview-caption {
+      padding: 6px 12px;
+      font-size: 12px;
+      color: #888;
+      text-align: center;
+      background: #fafafa;
+      display: none;
+    }
+
+    /* ── Submit ── */
+    .submit-btn {
+      width: 100%;
+      padding: 15px;
+      background: #4f46e5;
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      letter-spacing: 0.3px;
+    }
+    .submit-btn:hover:not(:disabled) { background: #4338ca; transform: translateY(-1px); }
+    .submit-btn:active:not(:disabled) { transform: translateY(0); }
+    .submit-btn:disabled { background: #a1a1aa; cursor: not-allowed; }
+
+    /* ── Loading overlay ── */
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+    }
+    .overlay.show { display: flex; }
+    .overlay-box {
+      background: white;
+      border-radius: 16px;
+      padding: 36px 48px;
+      text-align: center;
+    }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid #e0e0e0;
+      border-top-color: #4f46e5;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      margin: 0 auto 14px;
+    }
+    .overlay-box p { font-size: 15px; font-weight: 500; color: #555; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      padding: 14px 20px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s, transform 0.3s;
+      transform: translateY(-8px);
+      z-index: 100;
+      max-width: 320px;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.success { background: #d1fae5; color: #065f46; border: 1.5px solid #6ee7b7; }
+    .toast.error   { background: #fee2e2; color: #991b1b; border: 1.5px solid #fca5a5; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <h1>📊 廣告 AB 圖上傳</h1>
+    <p>請上傳修改前後的廣告圖片，並填寫修改說明</p>
+  </header>
+
+  <form id="uploadForm" novalidate>
+
+    <!-- 上傳者 -->
+    <div class="card">
+      <div class="card-title">上傳者</div>
+      <div class="radio-group">
+        <div class="radio-item">
+          <input type="radio" name="uploader" id="u-karen" value="Karen">
+          <label for="u-karen">👤 Karen</label>
+        </div>
+        <div class="radio-item">
+          <input type="radio" name="uploader" id="u-dora" value="Dora">
+          <label for="u-dora">👤 Dora</label>
+        </div>
+        <div class="radio-item">
+          <input type="radio" name="uploader" id="u-kirby" value="Kirby">
+          <label for="u-kirby">👤 Kirby</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 廣告名稱 -->
+    <div class="card">
+      <div class="card-title">廣告名稱</div>
+      <input class="text-input" type="text" id="adTitle" placeholder="請輸入廣告名稱或標題">
+    </div>
+
+    <!-- 修改類別 -->
+    <div class="card">
+      <div class="card-title">修改類別（可複選）</div>
+      <div class="tags-group">
+        <div class="tag-item">
+          <input type="checkbox" id="tag-color" value="顏色調整">
+          <label for="tag-color">顏色調整</label>
+        </div>
+        <div class="tag-item">
+          <input type="checkbox" id="tag-text" value="文字修改">
+          <label for="tag-text">文字修改</label>
+        </div>
+        <div class="tag-item">
+          <input type="checkbox" id="tag-layout" value="版面重排">
+          <label for="tag-layout">版面重排</label>
+        </div>
+        <div class="tag-item">
+          <input type="checkbox" id="tag-image" value="圖片替換">
+          <label for="tag-image">圖片替換</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 圖片上傳 -->
+    <div class="card">
+      <div class="card-title">圖片上傳</div>
+      <div class="image-pair">
+
+        <!-- 修改前 -->
+        <div class="upload-zone before" id="beforeZone">
+          <div class="upload-zone-inner" onclick="document.getElementById('beforeFile').click()">
+            <span class="zone-label">修改前</span>
+            <input type="file" id="beforeFile" accept="image/*">
+            <div id="beforePlaceholder">
+              <div class="upload-icon">🖼️</div>
+              <div class="upload-hint">
+                <strong>點擊選擇圖片</strong>
+                JPG · PNG · WEBP
+              </div>
+            </div>
+            <img class="preview-img" id="beforePreview" alt="修改前預覽">
+          </div>
+          <div class="preview-caption" id="beforeCaption"></div>
+        </div>
+
+        <!-- 修改後 -->
+        <div class="upload-zone after" id="afterZone">
+          <div class="upload-zone-inner" onclick="document.getElementById('afterFile').click()">
+            <span class="zone-label">修改後</span>
+            <input type="file" id="afterFile" accept="image/*">
+            <div id="afterPlaceholder">
+              <div class="upload-icon">🖼️</div>
+              <div class="upload-hint">
+                <strong>點擊選擇圖片</strong>
+                JPG · PNG · WEBP
+              </div>
+            </div>
+            <img class="preview-img" id="afterPreview" alt="修改後預覽">
+          </div>
+          <div class="preview-caption" id="afterCaption"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 修改敘述 -->
+    <div class="card">
+      <div class="card-title">修改敘述</div>
+      <textarea class="text-input" id="description" placeholder="請描述這次修改的內容與目的..."></textarea>
+    </div>
+
+    <button type="submit" class="submit-btn" id="submitBtn">送出上傳</button>
+
+  </form>
+</div>
+
+<!-- Loading -->
+<div class="overlay" id="overlay">
+  <div class="overlay-box">
+    <div class="spinner"></div>
+    <p>上傳中，請稍候...</p>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+
+<script>
+  // ═══════════════════════════════════════════════════════════
+  //  ⚙️  設定區 — 請將下方兩個值替換成你的 Supabase 專案資訊
+  //  位置：Supabase Dashboard > Settings > API
+  // ═══════════════════════════════════════════════════════════
+  const SUPABASE_URL      = 'https://gunvqaomckclsmbgnpel.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd1bnZxYW9tY2tjbHNtYmducGVsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTAyNDAwNDUsImV4cCI6MjA2NTgxNjA0NX0.4iJVk-eoMaFriS_EqjNas2hRF4RQbRAGfBq5SDx-DpI';
+  const BUCKET            = 'ad-images';
+  // ═══════════════════════════════════════════════════════════
+
+  const { createClient } = supabase;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // ── 圖片預覽 ────────────────────────────────────────────────
+  function setupPreview(fileInputId, previewId, placeholderId, captionId) {
+    document.getElementById(fileInputId).addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const preview   = document.getElementById(previewId);
+      const placeholder = document.getElementById(placeholderId);
+      const caption   = document.getElementById(captionId);
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        preview.src = ev.target.result;
+        preview.style.display = 'block';
+        placeholder.style.display = 'none';
+        caption.textContent = file.name;
+        caption.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  setupPreview('beforeFile', 'beforePreview', 'beforePlaceholder', 'beforeCaption');
+  setupPreview('afterFile',  'afterPreview',  'afterPlaceholder',  'afterCaption');
+
+  // ── Toast 訊息 ───────────────────────────────────────────────
+  function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className   = `toast ${type} show`;
+    setTimeout(() => { t.className = 'toast'; }, 3500);
+  }
+
+  // ── 上傳圖片到 Storage ──────────────────────────────────────
+  async function uploadImage(file, folder) {
+    const ext  = file.name.split('.').pop().toLowerCase();
+    const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const { data, error } = await sb.storage.from(BUCKET).upload(path, file);
+    if (error) throw error;
+    const { data: { publicUrl } } = sb.storage.from(BUCKET).getPublicUrl(data.path);
+    return publicUrl;
+  }
+
+  // ── 重置表單 ─────────────────────────────────────────────────
+  function resetForm() {
+    document.getElementById('uploadForm').reset();
+
+    ['beforePreview', 'afterPreview'].forEach(id => {
+      document.getElementById(id).style.display = 'none';
+    });
+    ['beforePlaceholder', 'afterPlaceholder'].forEach(id => {
+      document.getElementById(id).style.display = '';
+    });
+    ['beforeCaption', 'afterCaption'].forEach(id => {
+      const el = document.getElementById(id);
+      el.textContent    = '';
+      el.style.display  = 'none';
+    });
+  }
+
+  // ── 表單送出 ─────────────────────────────────────────────────
+  document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    // 驗證
+    const uploaderEl = document.querySelector('input[name="uploader"]:checked');
+    if (!uploaderEl)                                   { showToast('請選擇上傳者', 'error'); return; }
+
+    const adTitle   = document.getElementById('adTitle').value.trim();
+    if (!adTitle)                                      { showToast('請填寫廣告名稱', 'error'); return; }
+
+    const beforeFile = document.getElementById('beforeFile').files[0];
+    const afterFile  = document.getElementById('afterFile').files[0];
+    if (!beforeFile || !afterFile)                     { showToast('請上傳修改前後兩張圖片', 'error'); return; }
+
+    const description = document.getElementById('description').value.trim();
+    const tags        = [...document.querySelectorAll('.tag-item input:checked')].map(el => el.value);
+
+    // 開始上傳
+    const overlay   = document.getElementById('overlay');
+    const submitBtn = document.getElementById('submitBtn');
+    overlay.classList.add('show');
+    submitBtn.disabled = true;
+
+    try {
+      // 同時上傳兩張圖片
+      const [beforeUrl, afterUrl] = await Promise.all([
+        uploadImage(beforeFile, 'before'),
+        uploadImage(afterFile,  'after'),
+      ]);
+
+      // 寫入資料庫
+      const { error } = await sb.from('ab_pairs').insert({
+        ad_title:         adTitle,
+        uploader_name:    uploaderEl.value,
+        before_image_url: beforeUrl,
+        after_image_url:  afterUrl,
+        description:      description || null,
+        tags:             tags,
+      });
+
+      if (error) throw error;
+
+      showToast('✅ 上傳成功！', 'success');
+      resetForm();
+
+    } catch (err) {
+      console.error(err);
+      showToast('❌ 上傳失敗：' + (err.message || '請稍後再試'), 'error');
+    } finally {
+      overlay.classList.remove('show');
+      submitBtn.disabled = false;
+    }
+  });
+</script>
+
+</body>
+</html>
